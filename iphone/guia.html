@@ -1,0 +1,17 @@
+<style>
+#guia{position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-items:center;padding:28px;text-align:center}
+#guia img{width:88px;height:88px;border-radius:20px}
+#guia h2{font-family:var(--display);font-size:22px;margin:14px 0 6px}
+#guia ol{text-align:left;font-size:15px;line-height:1.5;padding-left:22px;margin:14px 0 20px}
+#guia li{margin-bottom:8px}
+</style>
+<script>
+if(navigator.standalone===false){
+  const g=document.createElement('div');g.id='guia';
+  g.innerHTML=`<div><img src="icone-180.png" alt=""><h2>Coloque o app na tela</h2><div class="m">Faça isso antes de cadastrar: o que for salvo aqui no navegador não passa para o ícone.</div>
+  <ol><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Abra o app pelo ícone.</li></ol><button class="btn ghost">Só dar uma olhada</button></div>`;
+  g.querySelector('button').onclick=()=>g.remove();document.body.appendChild(g);
+}
+navigator.storage?.persist?.();
+navigator.serviceWorker?.register('sw.js');
+</script>

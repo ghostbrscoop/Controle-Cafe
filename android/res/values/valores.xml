@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app">Controle de Café</string>
+  <color name="fundo">#F4ECDD</color>
+  <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/fundo</item>
+    <item name="android:statusBarColor">@color/fundo</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:navigationBarColor">#6B4430</item>
+    <item name="android:colorAccent">#6B4430</item>
+  </style>
+</resources>

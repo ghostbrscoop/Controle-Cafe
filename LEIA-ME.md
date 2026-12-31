@@ -17,4 +17,4 @@ O site usa o projeto `controle-cafe`, plano grátis. O código fica em `nuvem/`:
 - Aberto sem `nuvem.js`, o app funciona só no aparelho, como antes.
 
 ## Dados
-Os dados ficam guardados no próprio aparelho. Ainda não sincronizam entre celulares.
+No site com login, os dados ficam no Firebase e uma cópia no aparelho, para uso sem internet. No APK, só no aparelho.

@@ -1,0 +1,8 @@
+{
+  "name": "cafe-nuvem",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "esbuild nuvem.js --bundle --minify --format=iife --target=safari15 --legal-comments=none --outfile=saida/nuvem.js" },
+  "dependencies": { "firebase": "^12.0.0" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

@@ -1,6 +1,6 @@
 /* abre do que está guardado e busca a versão nova por trás: ela aparece na próxima abertura */
-const CACHE='cafe';
-const ARQUIVOS=['./','index.html','manifest.webmanifest','icone-180.png','icone-512.png','fontes/fraunces.woff2','fontes/figtree.woff2'];
+const CACHE='cafe-'+new URL(self.registration.scope).pathname;
+const ARQUIVOS=['./','index.html','nuvem.js','manifest.webmanifest','icone-180.png','icone-512.png','fontes/fraunces.woff2','fontes/figtree.woff2'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{

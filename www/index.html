@@ -176,6 +176,12 @@ label input,label select,label textarea{display:block;width:100%;margin-top:3px;
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .info{border-radius:14px;padding:9px 12px;margin-bottom:10px;background:var(--green-soft);font-size:12.5px}
 .info.bad{background:var(--bad-soft);color:var(--bad)}
+.capa{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px;overflow:auto}
+.capa-cx{width:100%;max-width:330px;text-align:center}
+.capa-cx h2{font-family:var(--display);font-size:24px;margin:0 0 6px}.capa-cx p{color:var(--muted);font-size:13.5px;margin:0 0 18px}
+.capa-cx label{text-align:left}.capa-cx input{font-size:16px}
+.capa-erro{color:var(--bad);font-size:13px;min-height:20px;margin:2px 0 8px}
+.capa-link{border:0;background:none;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;padding:14px;cursor:pointer}
 .trava{position:absolute;inset:0;background:rgba(59,42,32,.55);display:grid;place-items:center;padding:24px;z-index:25;animation:fade .2s both}
 .trava-cx{background:var(--bg);border-radius:22px;padding:20px 18px 16px;width:100%;max-width:330px}
 .trava-cx h2{font-family:var(--display);font-size:18px;margin:0 0 6px;text-wrap:balance}
@@ -267,9 +273,10 @@ const TITLES={pedidos:'Pedidos',clientes:'Clientes',materia:'Matéria-prima',pro
 const sacoDeCafe=()=>({id:'p-saco',nome:'Saco de café',g:0,preco:0,foto:'',avals:[]});
 function seed(){return{loja:{nome:'Paulo',aviso:7,prazo:7,meta:0,margem:100},clientes:[],pedidos:[],embalagens:[sacoDeCafe()],mov:[],avisos:{},compras:[],materias:[],torras:[],lotes:[]}}
 const KEY='cafe-ctrl-v3',OLD='cafe-ctrl-v2';
-let S;
-try{const r=localStorage.getItem(KEY)||localStorage.getItem(OLD);if(r)S=JSON.parse(r)}catch(e){}
-if(!S||!S.torras)S=seed();
+let S,nuvem=null;
+/* recebe dados salvos em qualquer versão do app e deixa no formato atual */
+function adotar(dados){
+S=dados;
 S.loja=Object.assign({nome:'Paulo',aviso:7,prazo:7,margem:100},S.loja);
 S.embalagens=S.embalagens||S.produtos||[];delete S.produtos;S.lotes=S.lotes||[];
 S.avisos=S.avisos||{};S.compras=S.compras||[];
@@ -285,9 +292,15 @@ S.pedidos.forEach(o=>{
 });
 S.clientes.forEach(c=>{c.freq=0;if(c.prazo===undefined)c.prazo=''});
 if(!S.mov)S.mov=historicoInicial();
+S.mov.forEach((m,n)=>{m.id=m.id||'v0'+String(n).padStart(7,'0')});
+}
+function dadosLocais(){
+  try{const r=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD));return r?.torras?r:null}catch(e){return null}
+}
 let fotoTmp='';
 const U={tab:'pedidos',filtro:'andamento',cliRef:'todos',pf:'pendentes',sub:'calendario',cal:'mes',periodo:'mes',calRef:iso(today),calSel:iso(today),busca:'',est:'potes',mvTipo:'todos',mvTorra:''};
 function save(){
+  if(nuvem){nuvem.enviar();return}
   try{localStorage.setItem(KEY,JSON.stringify(S))}
   catch(e){setTimeout(()=>toast('Não salvou: memória do celular cheia'),50)}
 }
@@ -336,8 +349,10 @@ const limPadrao=(cid,base)=>iso(addBiz(pd(base||iso(today)),prazoDe(cliOf(cid)))
 
 /* ---------- movimentações do estoque: todo café que entra, sai ou é reservado passa por aqui ---------- */
 const agora=()=>{const d=new Date();return{data:iso(d),hora:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}};
+let seqMov=0;
+const novoIdMov=()=>'v'+Date.now()+String(seqMov++%1000).padStart(3,'0')+Math.random().toString(36).slice(2,5);
 function registra(tipo,torra,g,o,txt=''){
-  S.mov.push({...agora(),tipo,torra,g,saldo:torraOf(torra).estoque,pid:o?.id||'',cid:o?.cid||'',txt});
+  S.mov.push({id:novoIdMov(),...agora(),tipo,torra,g,saldo:torraOf(torra).estoque,pid:o?.id||'',cid:o?.cid||'',txt});
 }
 function historicoInicial(){
   const m=[];
@@ -799,13 +814,24 @@ function render(anim=true){
   m.scrollTop=top;
   document.getElementById('ttl').textContent=TITLES[U.tab];
   document.getElementById('bn').textContent=S.loja.nome;
-  document.getElementById('sub').textContent=today.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  sinal();
   document.getElementById('nav').innerHTML=Object.keys(TITLES).map(k=>`<button data-act="tab" data-v="${k}" aria-current="${U.tab===k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${k==='materia'?'Matéria':TITLES[k]}</button>`).join('');
   const fab=document.getElementById('fab');
   fab.style.display=['pedidos','clientes','embalagens'].includes(U.tab)?'block':'none';
   fab.setAttribute('aria-label',{clientes:'Novo cliente',embalagens:'Nova embalagem'}[U.tab]||'Novo pedido');
   countUp();ligaPaginas();
   const b=document.getElementById('busca');if(b&&U.focusBusca){b.focus();b.setSelectionRange(b.value.length,b.value.length)}
+}
+function sinal(){
+  const n=nuvem?.pendentes(),estado=!nuvem?'':!navigator.onLine?' · sem internet':n?' · enviando':'';
+  document.getElementById('sub').textContent=today.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+estado;
+}
+for(const ev of ['online','offline'])addEventListener(ev,()=>S&&sinal());
+/* junta mudanças que chegam juntas e não mexe na tela enquanto a pessoa digita na busca */
+let relogioTela=0;
+function mudou(){
+  clearTimeout(relogioTela);
+  relogioTela=setTimeout(()=>{U.focusBusca=document.activeElement?.id==='busca';render(false)},60);
 }
 function countUp(){
   const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -1076,7 +1102,9 @@ function formLoja(){
   openSheet(`<h2>Minha loja</h2><form id="fLoja"><label>Nome da marca<input id="lNome" required maxlength="30" value="${esc(S.loja.nome)}"></label>
   <div class="two"><label>Avisar recompra (dias antes)<input id="lAviso" type="number" min="0" max="60" value="${S.loja.aviso}"></label><label>Prazo padrão para pagar (dias úteis, até 10)<input id="lPrazo" type="number" min="1" max="10" value="${S.loja.prazo}"></label></div>
   <div class="m" style="margin-bottom:10px">Dias úteis não contam sábado e domingo (feriados não entram na conta). Cada cliente pode ter um prazo próprio, de 1 a 10 dias úteis, na ficha dele.</div>${okRow()}</form>
-  <div class="card row between" style="margin-top:12px"><span class="m grow">Apaga tudo: clientes, pedidos, produtos e matérias-primas.</span><button class="btn sm bad" data-act="reset">Zerar tudo</button></div>`);
+  <div class="card" style="margin-top:12px"><div class="t">Cópia de segurança</div><div class="m">Um arquivo com todos os dados da loja, inclusive telefones. Guarde em lugar seguro.</div><div class="btns" style="margin-top:8px"><button class="btn sm ghost" data-act="copiaAbrir">Restaurar</button><button class="btn sm green" data-act="copiaSalvar">Salvar cópia</button></div><input type="file" id="copiaArq" accept=".json,application/json" hidden></div>
+  ${nuvem?`<div class="card row between"><div class="grow ell"><div class="m">Conectado como</div><div class="t ell">${esc(nuvem.email())}</div></div><button class="btn sm ghost" data-act="sair">Sair</button></div>`:''}
+  <div class="card row between"><span class="m grow">Apaga tudo${nuvem?' para todas as pessoas':''}: clientes, pedidos, produtos e matérias-primas.</span><button class="btn sm bad" data-act="reset">Zerar tudo</button></div>`);
 }
 function lerFoto(file,nomeId,sq){
   const r=new FileReader();
@@ -1111,20 +1139,27 @@ const PLANILHAS={
 const csv=q=>'\ufeff'+PLANILHAS[q]().map(l=>l.map(celula).join(';')).join('\r\n');
 let downloads=null;
 if(window.claude?.use)window.claude.use('downloads').then(d=>downloads=d);
-async function baixar(q){
-  const nome={pedidos:'pedidos',mov:'entradas-e-saidas',compras:'fornecedor',receb:'recebimentos',lotes:'materia-prima'}[q]+'-'+iso(today)+'.csv',data=csv(q);
+function baixar(q){
+  return entregar({pedidos:'pedidos',mov:'entradas-e-saidas',compras:'fornecedor',receb:'recebimentos',lotes:'materia-prima'}[q]+'-'+iso(today)+'.csv',csv(q),'text/csv');
+}
+async function entregar(nome,data,tipo){
   try{
     if(window.Aparelho){
       window.Aparelho.salvar(nome,data);
     }else if(downloads){
       await downloads.save({filename:nome,data});
     }else if(navigator.standalone){
-      await navigator.share({files:[new File([data],nome,{type:'text/csv'})]});
+      await navigator.share({files:[new File([data],nome,{type:tipo})]});
     }else{
-      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=nome;
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:tipo+';charset=utf-8'}));a.download=nome;
       document.body.appendChild(a);a.click();a.remove();
     }
-  }catch(e){if(e.name!=='AbortError')toast('A planilha não foi salva')}
+  }catch(e){if(e.name!=='AbortError')toast('O arquivo não foi salvo')}
+}
+async function restaurar(arq){
+  let d;try{d=JSON.parse(await arq.text())}catch(e){}
+  if(!d?.torras||!d.clientes||!d.pedidos){toast('Este arquivo não é uma cópia do app');return}
+  confirmar('Restaurar esta cópia?',`Traz ${d.clientes.length} cliente(s) e ${d.pedidos.length} pedido(s). O que existe hoje será <b>substituído${nuvem?' para todas as pessoas':''}</b>.`,'Sim, restaurar',()=>{adotar(d);save();closeSheet();render();toast('Cópia restaurada')});
 }
 
 /* botão voltar do Android: fecha o que estiver aberto; false deixa o app sair */
@@ -1153,6 +1188,9 @@ document.addEventListener('click',e=>{
   else if(a==='pedFiltro'){U.filtro=v;render(false)}
   else if(a==='pagina'){const p=document.getElementById('paginas');p.scrollTo({left:PAGER[U.tab].chaves.indexOf(v)*p.clientWidth,behavior:'smooth'})}
   else if(a==='exportar')baixar(v);
+  else if(a==='copiaSalvar')entregar('controle-cafe-copia-'+iso(today)+'.json',JSON.stringify(S),'application/json');
+  else if(a==='copiaAbrir')document.getElementById('copiaArq').click();
+  else if(a==='sair')confirmar('Sair desta conta?','Os dados continuam no banco. Para entrar de novo, será preciso o e-mail e a senha.','Sim, sair',()=>nuvem.sair());
   else if(a==='meta')openSheet(`<h2>Meta de lucro</h2><form id="fMeta"><label>Quanto quer lucrar por mês (R$)<input id="mtV" type="number" min="0" step="0.01" value="${S.loja.meta||''}"></label>${okRow()}</form>`);
   else if(a==='periodo'){U.periodo=v;render(false)}
   else if(a==='tipoNovo')formTorra(null,id);
@@ -1204,7 +1242,7 @@ document.addEventListener('click',e=>{
     else if(o.status==='Reservado')formAgenda(id);
     else{
       if(NEXT[o.status]==='Entregue'&&!temNoPote(o.itens)){toast('O pote tem menos café que o pedido. Confira o estoque.');return}
-      const vai=()=>{setStatus(o,NEXT[o.status]);seguir(o,o.status==='Entregue'?'Entrega realizada: estoque atualizado':'Pedido foi para '+STLBL[o.status])};
+      const de=o.status,vai=()=>{if(o.status!==de){toast('Outra pessoa já mudou este pedido');return}setStatus(o,NEXT[o.status]);seguir(o,o.status==='Entregue'?'Entrega realizada: estoque atualizado':'Pedido foi para '+STLBL[o.status])};
       if(NEXT[o.status]==='Entregue')confirmar('Confirmar a entrega?',`<b>${esc(cliOf(o.cid).nome)}</b> · ${qtxt(o)}. O café sai do estoque.`,'Sim, entreguei',vai);else vai();
     }
   }
@@ -1226,7 +1264,7 @@ document.addEventListener('click',e=>{
   else if(a==='calMode'){U.cal=v;render(false)}
   else if(a==='calNav'){const r=pd(U.calRef),d=+t.dataset.d;U.calRef=iso(U.cal==='mes'?new Date(r.getFullYear(),r.getMonth()+d,1):addD(r,7*d));if(U.cal==='mes')U.calSel=U.calRef;render(false)}
   else if(a==='calSel'){U.calSel=t.dataset.date;render(false)}
-  else if(a==='reset')confirmar('Apagar todos os dados?','Clientes, pedidos, pagamentos, produtos, embalagens e matérias-primas serão apagados. <b>Não dá para recuperar.</b>','Sim, apagar tudo',()=>{S=seed();save();closeSheet();render();toast('Dados zerados')});
+  else if(a==='reset')confirmar('Apagar todos os dados?','Clientes, pedidos, pagamentos, produtos, embalagens e matérias-primas serão apagados'+(nuvem?' <b>para todas as pessoas</b>.':'.')+' <b>Não dá para recuperar.</b>','Sim, apagar tudo',()=>{S=seed();save();closeSheet();render();toast('Dados zerados')});
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{
@@ -1242,6 +1280,7 @@ document.addEventListener('change',e=>{
     const cid=val('pCli'),l=document.getElementById('fLim');l.value=limPadrao(cid);l.dataset.def=l.value;
     if(!itensMexidos){itensTmp=[itemPadrao(cid)];desenhaItens()}
   }
+  if(i==='copiaArq'&&e.target.files[0]){restaurar(e.target.files[0]);e.target.value=''}
   if(i==='mvTorra'){U.mvTorra=e.target.value;render(false)}
   if(i==='eModo')document.getElementById('lbCusto').classList.toggle('hide',e.target.value!=='soma');
   if(i==='cpTipo')document.getElementById('cpCusto').value=torraOf(e.target.value).custo||'';
@@ -1351,7 +1390,12 @@ document.addEventListener('submit',e=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&iso(new Date())!==iso(today)&&!document.getElementById('scrim'))location.reload()});
-render();
+if(window.Nuvem)nuvem=Nuvem.iniciar({
+  pegar:()=>S,adotar,mudou,sinal:()=>S&&sinal(),avisar:toast,dadosLocais,
+  /* limpo: sem nem a embalagem inicial, para só receber o que vem do banco */
+  vazio:limpo=>limpo?{...seed(),embalagens:[]}:seed()
+},window.LOJA||'principal');
+else{adotar(dadosLocais()||seed());render()}
 </script>
 </body>
 </html>

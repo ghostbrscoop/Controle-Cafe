@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function daLoja() {
+      return request.auth != null && request.auth.uid in [
+        '9OlugxbrMVOF2CNACBUGB36Ub2U2',
+        'FA01Zstioqcl4lYDlv1sY1Wk48A3'
+      ];
+    }
+    match /lojas/{loja}/dados/{registro} {
+      allow read: if daLoja();
+      allow create, update: if daLoja() && request.resource.data.mod == request.time;
+    }
+  }
+}
